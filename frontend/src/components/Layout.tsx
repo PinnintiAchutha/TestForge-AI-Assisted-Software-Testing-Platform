@@ -16,6 +16,7 @@ import {
   FileBarChart2,
   Bell,
   Settings,
+  Shield,
   UserCircle,
   Sun,
   Moon,
@@ -45,6 +46,7 @@ const NAV_ITEMS = [
   { to: '/reports', label: 'Reports & Analytics', icon: FileBarChart2 },
   { to: '/notifications', label: 'Notifications', icon: Bell },
   { to: '/admin', label: 'Administration', icon: Settings, roles: ['admin', 'project_manager'] },
+  { to: '/governance', label: 'RBAC & Governance', icon: Shield, roles: ['admin'] },
   { to: '/profile', label: 'Profile & Security', icon: UserCircle },
 ]
 

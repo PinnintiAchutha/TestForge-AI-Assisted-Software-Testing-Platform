@@ -20,6 +20,7 @@ import { QualityGatesPage } from './pages/QualityGatesPage'
 import { ReportsPage } from './pages/ReportsPage'
 import { NotificationsPage } from './pages/NotificationsPage'
 import { AdminPage } from './pages/AdminPage'
+import { GovernancePage } from './pages/GovernancePage'
 import { ProfilePage } from './pages/ProfilePage'
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -57,6 +58,7 @@ export function AppRoutes() {
         <Route path="reports" element={<ReportsPage />} />
         <Route path="notifications" element={<NotificationsPage />} />
         <Route path="admin" element={<AdminPage />} />
+        <Route path="governance" element={<GovernancePage />} />
         <Route path="profile" element={<ProfilePage />} />
       </Route>
       <Route path="*" element={<Navigate to="/dashboard" replace />} />

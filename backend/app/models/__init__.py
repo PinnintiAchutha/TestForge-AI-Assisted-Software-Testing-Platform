@@ -7,6 +7,7 @@ from app.models.ci_automation import CIPipelineBuild, FlakyQuarantine, WebhookEn
 from app.models.data_driven import ParameterizedRun, TestDataset
 from app.models.execution import ScheduledJob, TestResult, TestRun, TestScript
 from app.models.project import Project, ProjectActivity, ProjectMember
+from app.models.security_governance import ProjectRoleOverride, SecurityEvent, UserSession
 from app.models.system import (
     AuditLog,
     BackgroundTask,
@@ -41,6 +42,9 @@ __all__ = [
     "Project",
     "ProjectMember",
     "ProjectActivity",
+    "ProjectRoleOverride",
+    "UserSession",
+    "SecurityEvent",
     "Requirement",
     "TestCase",
     "TestStep",
