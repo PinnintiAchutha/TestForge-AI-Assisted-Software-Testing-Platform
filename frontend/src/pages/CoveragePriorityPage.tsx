@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
-import { ShieldCheck, Play, ListOrdered, AlertCircle } from 'lucide-react'
-import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts'
+import { ShieldCheck, Play, ListOrdered, AlertCircle, BrainCircuit, Clock } from 'lucide-react'
+import { ResponsiveContainer, LineChart, Line, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts'
 import { apiRequest } from '../api/client'
 import type { CoverageReport, Project } from '../types'
 import { useUI } from '../context/UIContext'
@@ -17,6 +17,24 @@ interface PrioritizedTest {
   factors: Record<string, number>
 }
 
+interface FailurePrediction {
+  test_case_id: number
+  code: string
+  title: string
+  failure_probability: number
+  risk_tier: string
+  estimated_duration_ms: number
+  top_drivers: string[]
+}
+
+interface HotspotItem {
+  category: string
+  test_cases: number
+  failures: number
+  open_bugs: number
+  hotspot_risk_index: number
+}
+
 export function CoveragePriorityPage() {
   const { toast } = useUI()
   const [projects, setProjects] = useState<Project[]>([])
@@ -25,8 +43,20 @@ export function CoveragePriorityPage() {
   const [reports, setReports] = useState<CoverageReport[]>([])
   const [changedModules, setChangedModules] = useState('auth, transfer, tax')
   const [prioritized, setPrioritized] = useState<PrioritizedTest[]>([])
+  const [predictions, setPredictions] = useState<FailurePrediction[]>([])
+  const [modelUsed, setModelUsed] = useState('')
+  const [hotspots, setHotspots] = useState<HotspotItem[]>([])
+  const [budgetSeconds, setBudgetSeconds] = useState(0.5)
+  const [suitePlan, setSuitePlan] = useState<{
+    selected_count: number
+    deferred_count: number
+    estimated_runtime_seconds: number
+    risk_coverage_percentage: number
+    selected_tests: FailurePrediction[]
+  } | null>(null)
   const [busyCov, setBusyCov] = useState(false)
   const [busyPrio, setBusyPrio] = useState(false)
+  const [busyMl, setBusyMl] = useState(false)
 
   const loadCoverage = (pid: string) => {
     apiRequest<CoverageReport[]>(`/coverage/project/${pid}`).then(setReports).catch(() => {})
@@ -80,6 +110,42 @@ export function CoveragePriorityPage() {
       toast(err instanceof Error ? err.message : 'Prioritization failed', 'error')
     } finally {
       setBusyPrio(false)
+    }
+  }
+
+  const runMlPrediction = async () => {
+    if (!projectId) return
+    setBusyMl(true)
+    try {
+      const mods = changedModules
+        .split(',')
+        .map((m) => m.trim())
+        .filter(Boolean)
+      const [predRes, hsRes, optRes] = await Promise.all([
+        apiRequest<{ model_used: string; predictions: FailurePrediction[] }>('/ai/predict-failures', {
+          method: 'POST',
+          body: JSON.stringify({ project_id: Number(projectId), changed_modules: mods }),
+        }),
+        apiRequest<{ hotspots: HotspotItem[] }>(`/ai/defect-hotspots/${projectId}`),
+        apiRequest<{
+          selected_count: number
+          deferred_count: number
+          estimated_runtime_seconds: number
+          risk_coverage_percentage: number
+          selected_tests: FailurePrediction[]
+        }>(`/ai/optimize-suite?project_id=${projectId}&max_duration_seconds=${budgetSeconds}`, {
+          method: 'POST',
+        }),
+      ])
+      setPredictions(predRes.predictions)
+      setModelUsed(predRes.model_used)
+      setHotspots(hsRes.hotspots)
+      setSuitePlan(optRes)
+      toast(`ML prediction complete (${predRes.model_used})`, 'success')
+    } catch (err: unknown) {
+      toast(err instanceof Error ? err.message : 'ML prediction failed', 'error')
+    } finally {
+      setBusyMl(false)
     }
   }
 
@@ -247,6 +313,90 @@ export function CoveragePriorityPage() {
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+      </div>
+
+      {/* ML Failure Prediction & Time-Budgeted Suite Optimizer */}
+      <div className="card p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div>
+            <h3 className="font-bold text-base flex items-center gap-2">
+              <BrainCircuit className="w-5 h-5 text-indigo-500" />
+              ML Failure Prediction & CI Suite Optimizer
+            </h3>
+            <p className="text-xs text-slate-400">
+              Predicts failure probabilities using local scikit-learn ensemble and selects optimal tests for your CI time budget.
+            </p>
+          </div>
+          <div className="flex items-end gap-2">
+            <div>
+              <label className="block text-xs text-slate-400 mb-1 flex items-center gap-1">
+                <Clock className="w-3 h-3" /> CI Budget (s)
+              </label>
+              <input
+                type="number"
+                step="0.1"
+                min="0.1"
+                className="input-field w-28"
+                value={budgetSeconds}
+                onChange={(e) => setBudgetSeconds(Number(e.target.value))}
+              />
+            </div>
+            <button onClick={runMlPrediction} disabled={busyMl} className="btn-primary">
+              <BrainCircuit className="w-4 h-4" />
+              {busyMl ? 'Predicting...' : 'Predict & Optimize'}
+            </button>
+          </div>
+        </div>
+
+        {predictions.length > 0 && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-2">
+            <div className="space-y-2 text-xs">
+              <div className="flex items-center justify-between text-slate-400">
+                <span className="font-semibold uppercase">Predicted Failure Probabilities</span>
+                <span className="font-mono text-indigo-400">{modelUsed}</span>
+              </div>
+              {predictions.slice(0, 6).map((p) => (
+                <div key={p.test_case_id} className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800">
+                  <div className="flex justify-between font-semibold">
+                    <span>
+                      <span className="font-mono text-indigo-500 mr-1.5">{p.code}</span>
+                      {p.title}
+                    </span>
+                    <span className="text-rose-500">{Math.round(p.failure_probability * 100)}%</span>
+                  </div>
+                  <div className="text-slate-400 mt-1">{p.top_drivers.join(' · ')}</div>
+                </div>
+              ))}
+            </div>
+
+            <div className="space-y-4">
+              {suitePlan && (
+                <div className="p-3.5 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-xs space-y-1">
+                  <div className="font-bold text-indigo-400">
+                    Optimized CI Selection: {suitePlan.selected_count} selected / {suitePlan.deferred_count} deferred
+                  </div>
+                  <div>
+                    Captures <strong>{suitePlan.risk_coverage_percentage}%</strong> of predicted failure risk in{' '}
+                    <strong>{suitePlan.estimated_runtime_seconds}s</strong>.
+                  </div>
+                </div>
+              )}
+              {hotspots.length > 0 && (
+                <div className="h-48">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={hotspots}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#334155" opacity={0.25} />
+                      <XAxis dataKey="category" tick={{ fontSize: 11 }} />
+                      <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} />
+                      <Tooltip />
+                      <Bar dataKey="hotspot_risk_index" fill="#f59e0b" radius={[4, 4, 0, 0]} name="Hotspot Risk" />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </div>
           </div>
         )}
       </div>
