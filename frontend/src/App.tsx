@@ -12,6 +12,7 @@ import { DataDrivenPage } from './pages/DataDrivenPage'
 import { AIGeneratorPage } from './pages/AIGeneratorPage'
 import { ExecutionPage } from './pages/ExecutionPage'
 import { BrowserAutomationPage } from './pages/BrowserAutomationPage'
+import { CIPipelinePage } from './pages/CIPipelinePage'
 import { APITestingPage } from './pages/APITestingPage'
 import { BugsPage } from './pages/BugsPage'
 import { CoveragePriorityPage } from './pages/CoveragePriorityPage'
@@ -48,6 +49,7 @@ export function AppRoutes() {
         <Route path="ai-generator" element={<AIGeneratorPage />} />
         <Route path="execution" element={<ExecutionPage />} />
         <Route path="browser-automation" element={<BrowserAutomationPage />} />
+        <Route path="ci-pipelines" element={<CIPipelinePage />} />
         <Route path="api-testing" element={<APITestingPage />} />
         <Route path="bugs" element={<BugsPage />} />
         <Route path="coverage" element={<CoveragePriorityPage />} />

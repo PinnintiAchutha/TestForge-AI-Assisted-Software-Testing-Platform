@@ -3,6 +3,7 @@
 from app.models.analytics import AIAnalysisResult, CoverageReport, Report
 from app.models.api_testing import APICollection, APIExecutionHistory, APIRequest
 from app.models.bug import BugAttachment, BugComment, BugReport, BugStatusHistory
+from app.models.ci_automation import CIPipelineBuild, FlakyQuarantine, WebhookEndpoint
 from app.models.data_driven import ParameterizedRun, TestDataset
 from app.models.execution import ScheduledJob, TestResult, TestRun, TestScript
 from app.models.project import Project, ProjectActivity, ProjectMember
@@ -56,6 +57,9 @@ __all__ = [
     "BugStatusHistory",
     "TestDataset",
     "ParameterizedRun",
+    "WebhookEndpoint",
+    "CIPipelineBuild",
+    "FlakyQuarantine",
     "CoverageReport",
     "AIAnalysisResult",
     "Report",
