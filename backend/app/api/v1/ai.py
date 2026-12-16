@@ -7,6 +7,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.ai.bug_analyzer import analyze_project_failures
+from app.ai.failure_predictor import (
+    analyze_defect_hotspots,
+    optimize_regression_suite,
+    predict_test_failures,
+)
 from app.ai.prioritizer import compute_prioritized_tests
 from app.ai.test_generator import generate_test_cases_from_requirement
 from app.core.database import get_db
@@ -248,6 +253,95 @@ def prioritize_tests(
     db.commit()
 
     return {"project_id": payload.project_id, "prioritized_tests": ranked}
+
+
+def _collect_project_ml_context(db: Session, project_id: int):
+    cases = db.query(TestCase).filter(TestCase.project_id == project_id).all()
+    results_by_case: Dict[int, List[Dict[str, Any]]] = defaultdict(list)
+    for res in (
+        db.query(TestResult)
+        .join(TestRun, TestResult.test_run_id == TestRun.id)
+        .filter(TestRun.project_id == project_id, TestResult.test_case_id.isnot(None))
+        .order_by(TestResult.created_at.desc())
+        .all()
+    ):
+        results_by_case[res.test_case_id].append(
+            {"status": res.status, "duration_ms": res.duration_ms}
+        )
+
+    bugs = db.query(BugReport).filter(BugReport.project_id == project_id).all()
+    bugs_by_case: Dict[int, int] = defaultdict(int)
+    for b in bugs:
+        if b.test_result_id:
+            tr = db.query(TestResult).filter(TestResult.id == b.test_result_id).first()
+            if tr and tr.test_case_id:
+                bugs_by_case[tr.test_case_id] += 1
+
+    case_dicts = [
+        {
+            "id": c.id,
+            "code": c.code,
+            "title": c.title,
+            "category": c.category,
+            "test_type": c.test_type,
+            "priority": c.priority,
+            "severity": c.severity,
+            "is_automated": c.is_automated,
+            "tags": c.tags or [],
+        }
+        for c in cases
+    ]
+    bug_dicts = [
+        {"id": b.id, "category": b.category, "status": b.status, "severity": b.severity}
+        for b in bugs
+    ]
+    return case_dicts, results_by_case, bugs_by_case, bug_dicts
+
+
+@router.post("/predict-failures")
+def predict_failures(
+    payload: AIPrioritizationRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("ai:execute")),
+):
+    case_dicts, results_by_case, bugs_by_case, _ = _collect_project_ml_context(db, payload.project_id)
+    out = predict_test_failures(case_dicts, results_by_case, bugs_by_case, payload.changed_modules)
+    db.add(
+        AIAnalysisResult(
+            project_id=payload.project_id,
+            analysis_type="failure_prediction",
+            input_summary=f"Predicted failure probability for {len(case_dicts)} tests ({out['model_used']})",
+            result_payload={"model_used": out["model_used"], "top_risk": out["predictions"][:5]},
+            confidence_score=0.87,
+            created_by=current_user.id,
+        )
+    )
+    db.commit()
+    return {"project_id": payload.project_id, **out}
+
+
+@router.get("/defect-hotspots/{project_id}")
+def get_defect_hotspots(
+    project_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    case_dicts, results_by_case, _, bug_dicts = _collect_project_ml_context(db, project_id)
+    return {"project_id": project_id, **analyze_defect_hotspots(case_dicts, results_by_case, bug_dicts)}
+
+
+@router.post("/optimize-suite")
+def optimize_suite(
+    project_id: int = Query(...),
+    max_duration_seconds: float = Query(default=1.0, ge=0.05, le=3600.0),
+    changed_modules: List[str] = Query(default=[]),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("ai:execute")),
+):
+    case_dicts, results_by_case, bugs_by_case, _ = _collect_project_ml_context(db, project_id)
+    pred = predict_test_failures(case_dicts, results_by_case, bugs_by_case, changed_modules)
+    opt = optimize_regression_suite(pred["predictions"], max_duration_seconds)
+    return {"project_id": project_id, "model_used": pred["model_used"], **opt}
 
 
 @router.get("/history")
