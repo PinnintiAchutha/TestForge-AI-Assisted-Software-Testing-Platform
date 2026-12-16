@@ -8,6 +8,7 @@ import { LoginPage } from './pages/LoginPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { ProjectsPage } from './pages/ProjectsPage'
 import { TestCasesPage } from './pages/TestCasesPage'
+import { DataDrivenPage } from './pages/DataDrivenPage'
 import { AIGeneratorPage } from './pages/AIGeneratorPage'
 import { ExecutionPage } from './pages/ExecutionPage'
 import { BrowserAutomationPage } from './pages/BrowserAutomationPage'
@@ -43,6 +44,7 @@ export function AppRoutes() {
         <Route path="dashboard" element={<DashboardPage />} />
         <Route path="projects" element={<ProjectsPage />} />
         <Route path="test-cases" element={<TestCasesPage />} />
+        <Route path="data-driven" element={<DataDrivenPage />} />
         <Route path="ai-generator" element={<AIGeneratorPage />} />
         <Route path="execution" element={<ExecutionPage />} />
         <Route path="browser-automation" element={<BrowserAutomationPage />} />

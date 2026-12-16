@@ -10,6 +10,7 @@ from app.api.v1 import (
     browser_automation,
     bugs,
     coverage,
+    data_driven,
     execution,
     notifications,
     projects,
@@ -28,6 +29,7 @@ api_router.include_router(browser_automation.router)
 api_router.include_router(api_testing.router)
 api_router.include_router(bugs.router)
 api_router.include_router(coverage.router)
+api_router.include_router(data_driven.router)
 api_router.include_router(reports.router)
 api_router.include_router(quality_gates.router)
 api_router.include_router(notifications.router)
