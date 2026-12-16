@@ -1,8 +1,9 @@
 """API Testing routes: collections, requests, HTTPX execution, and history."""
 
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -16,9 +17,25 @@ from app.schemas.platform import (
     APIRequestCreate,
     APIRequestOut,
 )
-from app.services import api_testing_service
+from app.services import advanced_api_service, api_testing_service
 
 router = APIRouter(prefix="/api-testing", tags=["API Testing"])
+
+
+class AdvancedExecutePayload(BaseModel):
+    env_vars: Dict[str, str] = Field(default_factory=dict)
+    assertions: List[Dict[str, Any]] = Field(default_factory=list)
+
+
+class BenchmarkPayload(BaseModel):
+    total_requests: int = Field(default=20, ge=1, le=100)
+    concurrency: int = Field(default=4, ge=1, le=16)
+    env_vars: Dict[str, str] = Field(default_factory=dict)
+
+
+class ContractDriftPayload(BaseModel):
+    baseline: Dict[str, Any]
+    candidate: Dict[str, Any]
 
 
 @router.get("/collections", response_model=List[APICollectionOut])
@@ -171,3 +188,43 @@ def request_history(
         .limit(30)
         .all()
     )
+
+
+@router.post("/requests/{request_id}/execute-advanced")
+def execute_request_advanced(
+    request_id: int,
+    payload: AdvancedExecutePayload,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("api_testing:run")),
+):
+    return advanced_api_service.execute_advanced_api_request(
+        db,
+        api_request_id=request_id,
+        env_vars=payload.env_vars,
+        assertions=payload.assertions,
+        actor=current_user,
+    )
+
+
+@router.post("/requests/{request_id}/benchmark")
+def benchmark_request(
+    request_id: int,
+    payload: BenchmarkPayload,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("api_testing:run")),
+):
+    return advanced_api_service.run_api_benchmark(
+        db,
+        api_request_id=request_id,
+        total_requests=payload.total_requests,
+        concurrency=payload.concurrency,
+        env_vars=payload.env_vars,
+    )
+
+
+@router.post("/contract-drift")
+def check_contract_drift(
+    payload: ContractDriftPayload,
+    current_user: User = Depends(get_current_user),
+):
+    return advanced_api_service.detect_contract_drift(payload.baseline, payload.candidate)
