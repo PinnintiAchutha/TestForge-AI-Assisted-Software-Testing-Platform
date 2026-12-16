@@ -13,6 +13,7 @@ from app.api.v1 import (
     execution,
     notifications,
     projects,
+    quality_gates,
     reports,
     test_cases,
 )
@@ -28,5 +29,6 @@ api_router.include_router(api_testing.router)
 api_router.include_router(bugs.router)
 api_router.include_router(coverage.router)
 api_router.include_router(reports.router)
+api_router.include_router(quality_gates.router)
 api_router.include_router(notifications.router)
 api_router.include_router(admin.router)

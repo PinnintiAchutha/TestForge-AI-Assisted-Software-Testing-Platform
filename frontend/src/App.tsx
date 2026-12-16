@@ -14,6 +14,7 @@ import { BrowserAutomationPage } from './pages/BrowserAutomationPage'
 import { APITestingPage } from './pages/APITestingPage'
 import { BugsPage } from './pages/BugsPage'
 import { CoveragePriorityPage } from './pages/CoveragePriorityPage'
+import { QualityGatesPage } from './pages/QualityGatesPage'
 import { ReportsPage } from './pages/ReportsPage'
 import { NotificationsPage } from './pages/NotificationsPage'
 import { AdminPage } from './pages/AdminPage'
@@ -48,6 +49,7 @@ export function AppRoutes() {
         <Route path="api-testing" element={<APITestingPage />} />
         <Route path="bugs" element={<BugsPage />} />
         <Route path="coverage" element={<CoveragePriorityPage />} />
+        <Route path="quality-gates" element={<QualityGatesPage />} />
         <Route path="reports" element={<ReportsPage />} />
         <Route path="notifications" element={<NotificationsPage />} />
         <Route path="admin" element={<AdminPage />} />
