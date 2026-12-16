@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Globe, Play, Plus, CheckCircle2, XCircle } from 'lucide-react'
+import { Globe, Play, Plus, CheckCircle2, XCircle, Gauge, GitCompare } from 'lucide-react'
 import { apiRequest } from '../api/client'
 import type { APICollection, APIExecutionHistory, APIRequestItem, Project } from '../types'
 import { useUI } from '../context/UIContext'
@@ -13,6 +13,21 @@ export function APITestingPage() {
   const [selectedCol, setSelectedCol] = useState<APICollection | null>(null)
   const [requests, setRequests] = useState<APIRequestItem[]>([])
   const [lastResult, setLastResult] = useState<APIExecutionHistory | null>(null)
+  const [benchResult, setBenchResult] = useState<{
+    total_requests: number
+    success_rate_pct: number
+    throughput_rps: number
+    latency_ms: { min: number; avg: number; p50: number; p95: number; p99: number; max: number }
+  } | null>(null)
+  const [driftOpen, setDriftOpen] = useState(false)
+  const [baselineJson, setBaselineJson] = useState('{"status":"ok","service":"TestForge","version":"1.0.0"}')
+  const [candidateJson, setCandidateJson] = useState('{"status":"ok","service":"TestForge","env":"staging"}')
+  const [driftResult, setDriftResult] = useState<{
+    has_breaking_drift: boolean
+    missing_fields: string[]
+    new_fields: string[]
+    type_mismatches: { field: string; expected_type: string; actual_type: string }[]
+  } | null>(null)
 
   const [colModal, setColModal] = useState(false)
   const [reqModal, setReqModal] = useState(false)
@@ -185,6 +200,9 @@ export function APITestingPage() {
                   <div className="text-xs text-slate-400">{selectedCol.base_url}</div>
                 </div>
                 <div className="flex gap-2">
+                  <button onClick={() => setDriftOpen(true)} className="btn-secondary">
+                    <GitCompare className="w-4 h-4" /> Contract Drift
+                  </button>
                   <button onClick={() => setReqModal(true)} className="btn-secondary">
                     <Plus className="w-4 h-4" /> Add Request
                   </button>
@@ -211,12 +229,52 @@ export function APITestingPage() {
                         {r.url} · Expect {r.expected_status} · SLA ≤ {r.max_response_time_ms}ms
                       </div>
                     </div>
-                    <button onClick={() => runRequest(r.id)} className="btn-primary py-1.5 px-3 text-xs shrink-0">
-                      <Play className="w-3.5 h-3.5" /> Send
-                    </button>
+                    <div className="flex gap-2 shrink-0">
+                      <button
+                        onClick={async () => {
+                          try {
+                            const b = await apiRequest<typeof benchResult>(
+                              `/api-testing/requests/${r.id}/benchmark`,
+                              {
+                                method: 'POST',
+                                body: JSON.stringify({ total_requests: 15, concurrency: 3 }),
+                              }
+                            )
+                            setBenchResult(b)
+                            toast(`Benchmark: ${b?.throughput_rps} RPS (p95 ${b?.latency_ms.p95}ms)`, 'success')
+                          } catch (err: unknown) {
+                            toast(err instanceof Error ? err.message : 'Benchmark failed', 'error')
+                          }
+                        }}
+                        className="btn-secondary py-1.5 px-2.5 text-xs"
+                        title="Run 15-request concurrent latency benchmark"
+                      >
+                        <Gauge className="w-3.5 h-3.5" /> Bench
+                      </button>
+                      <button onClick={() => runRequest(r.id)} className="btn-primary py-1.5 px-3 text-xs">
+                        <Play className="w-3.5 h-3.5" /> Send
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
+
+              {benchResult && (
+                <div className="p-4 rounded-xl border border-indigo-500/30 bg-indigo-500/5 text-xs space-y-2">
+                  <div className="font-bold text-indigo-400 flex items-center justify-between">
+                    <span>Concurrent Benchmark ({benchResult.total_requests} requests)</span>
+                    <span>{benchResult.throughput_rps} req/s · {benchResult.success_rate_pct}% OK</span>
+                  </div>
+                  <div className="grid grid-cols-6 gap-2 text-center">
+                    {Object.entries(benchResult.latency_ms).map(([k, v]) => (
+                      <div key={k} className="p-2 rounded bg-white/60 dark:bg-slate-900">
+                        <div className="uppercase text-[10px] text-slate-400">{k}</div>
+                        <div className="font-bold">{v}ms</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {lastResult && (
                 <div className="mt-4 p-4 rounded-xl bg-slate-950 text-slate-100 space-y-3 text-xs">
@@ -255,6 +313,60 @@ export function APITestingPage() {
           )}
         </div>
       </div>
+
+      <Modal open={driftOpen} title="API Contract Drift Detector" onClose={() => setDriftOpen(false)} maxWidth="max-w-2xl">
+        <div className="space-y-3 text-xs">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block font-medium mb-1">Baseline JSON</label>
+              <textarea
+                className="input-field font-mono"
+                rows={5}
+                value={baselineJson}
+                onChange={(e) => setBaselineJson(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className="block font-medium mb-1">Candidate JSON</label>
+              <textarea
+                className="input-field font-mono"
+                rows={5}
+                value={candidateJson}
+                onChange={(e) => setCandidateJson(e.target.value)}
+              />
+            </div>
+          </div>
+          <button
+            onClick={async () => {
+              try {
+                const res = await apiRequest<typeof driftResult>('/api-testing/contract-drift', {
+                  method: 'POST',
+                  body: JSON.stringify({
+                    baseline: JSON.parse(baselineJson),
+                    candidate: JSON.parse(candidateJson),
+                  }),
+                })
+                setDriftResult(res)
+              } catch {
+                toast('Invalid JSON input', 'error')
+              }
+            }}
+            className="btn-primary"
+          >
+            <GitCompare className="w-4 h-4" /> Compare Contracts
+          </button>
+          {driftResult && (
+            <div className="p-3 rounded-lg bg-slate-950 text-slate-100 space-y-1">
+              <div className={driftResult.has_breaking_drift ? 'text-rose-400 font-bold' : 'text-emerald-400 font-bold'}>
+                {driftResult.has_breaking_drift ? 'Breaking Schema Drift Detected' : 'Backward Compatible'}
+              </div>
+              <div>Missing Fields: {driftResult.missing_fields.join(', ') || 'None'}</div>
+              <div>New Fields: {driftResult.new_fields.join(', ') || 'None'}</div>
+              <div>Type Mismatches: {driftResult.type_mismatches.map((m) => `${m.field} (${m.expected_type}→${m.actual_type})`).join(', ') || 'None'}</div>
+            </div>
+          )}
+        </div>
+      </Modal>
 
       <Modal open={colModal} title="New API Collection" onClose={() => setColModal(false)}>
         <form onSubmit={createCollection} className="space-y-4">
