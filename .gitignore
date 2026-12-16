@@ -27,6 +27,7 @@ backend/artifacts/
 node_modules/
 frontend/dist/
 frontend/.vite/
+frontend/coverage/
 npm-debug.log*
 
 # Environment
