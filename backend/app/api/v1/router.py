@@ -9,6 +9,7 @@ from app.api.v1 import (
     auth,
     browser_automation,
     bugs,
+    ci_pipeline,
     coverage,
     data_driven,
     execution,
@@ -26,6 +27,7 @@ api_router.include_router(test_cases.router)
 api_router.include_router(ai.router)
 api_router.include_router(execution.router)
 api_router.include_router(browser_automation.router)
+api_router.include_router(ci_pipeline.router)
 api_router.include_router(api_testing.router)
 api_router.include_router(bugs.router)
 api_router.include_router(coverage.router)
