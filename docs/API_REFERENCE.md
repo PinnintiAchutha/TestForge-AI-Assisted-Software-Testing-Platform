@@ -16,3 +16,8 @@ Interactive OpenAPI / Swagger UI is served automatically at:
 - `/coverage`: `POST /coverage/analyze`, `GET /coverage/project/{project_id}`
 - `/dashboard` & `/reports`: `GET /dashboard`, `GET /reports`, `POST /reports/generate`, `GET /reports/{id}/download`
 - `/notifications` & `/admin`: Notifications, preferences, users, roles, system configs, audit logs, health, background tasks, and usage stats.
+- `/browser`: `GET /capabilities`, `POST /generate-pom`, `POST /compile-flow`, `POST /execute-flow`
+- `/data-driven`: `GET/POST /datasets`, `POST /datasets/generate-synthetic`, `POST /datasets/{id}/validate`, `POST /datasets/import/{project_id}`, `GET /datasets/{id}/export`, `POST /parameterized-runs/execute`
+- `/ci`: `GET/POST /webhooks`, `POST /webhooks/ingest/{id}`, `GET /github-actions/{project_id}`, `GET/POST /pipelines/trigger`, `GET/POST /quarantine`, `POST /quarantine/sync/{project_id}`
+- `/quality-gates`: `POST /evaluate/{project_id}`, `GET /bug-sla/{project_id}`, `POST /bugs/bulk-triage`, `GET /team-workload/{project_id}`
+- `/governance`: `GET /permissions`, `GET/POST /roles`, `PATCH /roles/{id}/permissions`, `GET/POST /project-acl`, `GET /effective-permissions/{project_id}`, `GET/POST /sessions`, `GET /security-events`, `GET /audit-export`

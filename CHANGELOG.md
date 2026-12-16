@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0] - 2026-12-16
+### Added
+- **Data-Driven Test Matrix & Synthetic Data Generator**: `TestDataset` and `ParameterizedRun` models, Faker-based nominal/BVA/invalid data generator, CSV/JSON/Excel import-export, dataset validator, parameterized execution engine, and `DataDrivenPage.tsx`.
+- **Webhooks, CI/CD Pipeline Automation & Flaky Quarantine**: `WebhookEndpoint`, `CIPipelineBuild`, and `FlakyQuarantine` models, HMAC-SHA256 webhook ingestion, GitHub Actions YAML template generator, retry-aware pipeline triggers, and `CIPipelinePage.tsx`.
+- **Advanced RBAC & Security Governance**: `ProjectRoleOverride`, `UserSession`, and `SecurityEvent` models, custom role builder, live permission matrix, project-level ACL overrides, session revocation, PDF/CSV security audit export, and `GovernancePage.tsx`.
+- **Frontend Testing Expansion**: Expanded Vitest + React Testing Library test suites across authentication, dashboard KPIs/filters, shared components, and interactive pages.
+
 ## [1.1.0] - 2026-12-16
 ### Added
 - **Selenium & Playwright Automation Studio**: POM generator, AST-validated flow compiler, DOM verifier with Pillow failure diagnostics, capabilities check, and `BrowserAutomationPage.tsx`.
