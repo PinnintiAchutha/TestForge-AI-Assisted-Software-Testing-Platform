@@ -3,6 +3,7 @@
 from app.models.analytics import AIAnalysisResult, CoverageReport, Report
 from app.models.api_testing import APICollection, APIExecutionHistory, APIRequest
 from app.models.bug import BugAttachment, BugComment, BugReport, BugStatusHistory
+from app.models.data_driven import ParameterizedRun, TestDataset
 from app.models.execution import ScheduledJob, TestResult, TestRun, TestScript
 from app.models.project import Project, ProjectActivity, ProjectMember
 from app.models.system import (
@@ -53,6 +54,8 @@ __all__ = [
     "BugComment",
     "BugAttachment",
     "BugStatusHistory",
+    "TestDataset",
+    "ParameterizedRun",
     "CoverageReport",
     "AIAnalysisResult",
     "Report",
