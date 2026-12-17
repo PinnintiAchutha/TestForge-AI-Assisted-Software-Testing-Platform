@@ -24,3 +24,20 @@ def validate_password_strength(password: str) -> Tuple[bool, List[str]]:
     if not re.search(r"[^A-Za-z0-9\s]", password):
         issues.append("Password must include at least one special character.")
     return len(issues) == 0, issues
+
+
+def normalize_project_key(raw_key: str) -> str:
+    """Normalize a project key to uppercase alphanumeric/underscore format (2-24 chars)."""
+    cleaned = re.sub(r"[^A-Za-z0-9_-]", "", raw_key.strip()).upper()
+    if len(cleaned) < 2:
+        raise ValueError("Project key must contain at least 2 alphanumeric characters.")
+    return cleaned[:24]
+
+
+def sanitize_safe_filename(filename: str) -> str:
+    """Strip directory traversal segments, null bytes, and unsafe characters from filenames."""
+    base = filename.replace("\x00", "").replace("\\", "/").split("/")[-1].strip()
+    safe = re.sub(r"[^A-Za-z0-9._-]", "_", base)
+    if not safe or safe in {".", ".."}:
+        return "attachment.bin"
+    return safe[:180]

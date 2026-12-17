@@ -1,6 +1,10 @@
 """Unit tests for password strength and core input validators."""
 
-from app.core.validators import validate_password_strength
+from app.core.validators import (
+    normalize_project_key,
+    sanitize_safe_filename,
+    validate_password_strength,
+)
 
 
 def test_password_strength_policy():
@@ -15,3 +19,9 @@ def test_password_strength_policy():
     no_special_ok, no_special_issues = validate_password_strength("AllAlpha123")
     assert no_special_ok is False
     assert any("special character" in msg for msg in no_special_issues)
+
+
+def test_key_and_filename_sanitizers():
+    assert normalize_project_key(" fin-core 01! ") == "FIN-CORE01"
+    assert sanitize_safe_filename("../../etc/passwd\x00.txt") == "passwd.txt"
+    assert sanitize_safe_filename("..") == "attachment.bin"
