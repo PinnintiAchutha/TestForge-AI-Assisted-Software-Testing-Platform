@@ -22,7 +22,7 @@ from app.schemas.test_management import (
     TestSuiteOut,
     TestSuiteUpdate,
 )
-from app.services import test_case_service
+from app.services import suite_analytics_service, test_case_clone_service, test_case_service
 
 router = APIRouter(tags=["Test Management"])
 
@@ -169,6 +169,15 @@ def delete_test_case(
     return {"message": "Test case deleted"}
 
 
+@router.post("/test-cases/{case_id}/clone", response_model=TestCaseOut, status_code=201)
+def clone_case(
+    case_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("test_cases:write")),
+):
+    return test_case_clone_service.clone_test_case(db, case_id, current_user)
+
+
 @router.get("/test-cases/{case_id}/versions", response_model=List[TestCaseVersionOut])
 def get_test_case_versions(
     case_id: int,
@@ -255,6 +264,15 @@ def create_test_suite(
 ):
     suite = test_case_service.create_test_suite(db, payload, current_user)
     return _suite_out(suite)
+
+
+@router.get("/test-suites/{suite_id}/stats")
+def get_suite_stats(
+    suite_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return suite_analytics_service.compute_suite_statistics(db, suite_id)
 
 
 @router.patch("/test-suites/{suite_id}", response_model=TestSuiteOut)
