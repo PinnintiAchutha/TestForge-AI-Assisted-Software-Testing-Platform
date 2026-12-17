@@ -17,7 +17,12 @@ from app.schemas.platform import (
     APIRequestCreate,
     APIRequestOut,
 )
-from app.services import advanced_api_service, api_testing_service
+from app.services import (
+    advanced_api_service,
+    api_testing_service,
+    curl_export_service,
+    openapi_import_service,
+)
 
 router = APIRouter(prefix="/api-testing", tags=["API Testing"])
 
@@ -228,3 +233,45 @@ def check_contract_drift(
     current_user: User = Depends(get_current_user),
 ):
     return advanced_api_service.detect_contract_drift(payload.baseline, payload.candidate)
+
+
+@router.get("/requests/{request_id}/curl")
+def export_request_curl(
+    request_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    req = db.query(APIRequest).filter(APIRequest.id == request_id).first()
+    if not req:
+        raise HTTPException(status_code=404, detail="API request not found")
+    full_url = api_testing_service._build_full_url(req.collection, req.url)
+    cmd = curl_export_service.build_curl_command(
+        method=req.method,
+        url=full_url,
+        headers=req.headers or {},
+        query_params=req.query_params or {},
+        body_json=req.body_json,
+    )
+    return {"request_id": req.id, "curl": cmd}
+
+
+@router.post("/collections/{collection_id}/import-openapi", response_model=List[APIRequestOut], status_code=201)
+def import_openapi_spec(
+    collection_id: int,
+    spec: Dict[str, Any],
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("api_testing:run")),
+):
+    col = db.query(APICollection).filter(APICollection.id == collection_id).first()
+    if not col:
+        raise HTTPException(status_code=404, detail="Collection not found")
+    parsed = openapi_import_service.parse_openapi_to_requests(spec, collection_id)
+    created = []
+    for item in parsed:
+        r = APIRequest(**item)
+        db.add(r)
+        created.append(r)
+    db.commit()
+    for r in created:
+        db.refresh(r)
+    return created
