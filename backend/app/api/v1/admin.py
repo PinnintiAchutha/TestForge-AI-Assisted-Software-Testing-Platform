@@ -27,7 +27,7 @@ from app.schemas.platform import (
     SystemConfigOut,
     SystemConfigUpdate,
 )
-from app.services import auth_service
+from app.services import auth_service, diagnostics_service
 from app.services.audit_service import record_audit_log
 
 settings = get_settings()
@@ -159,6 +159,13 @@ def system_health(
         },
         "celery_enabled": settings.CELERY_ENABLED,
     }
+
+
+@router.get("/diagnostics")
+def runtime_diagnostics(
+    current_user: User = Depends(require_roles(["admin"])),
+):
+    return diagnostics_service.collect_environment_diagnostics()
 
 
 @router.get("/stats")
