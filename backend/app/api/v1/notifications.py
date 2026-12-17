@@ -14,6 +14,7 @@ from app.schemas.platform import (
     NotificationPreferenceOut,
     NotificationPreferenceUpdate,
 )
+from app.services import notification_digest_service
 
 router = APIRouter(prefix="/notifications", tags=["Notifications"])
 
@@ -30,6 +31,14 @@ def list_notifications(
         .limit(50)
         .all()
     )
+
+
+@router.get("/digest")
+def get_digest(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return notification_digest_service.build_notification_digest(db, current_user.id)
 
 
 @router.post("/{notification_id}/read")
