@@ -7,13 +7,16 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.ai.bug_analyzer import analyze_project_failures
+from app.ai.duplicate_scanner import scan_project_duplicates
 from app.ai.failure_predictor import (
     analyze_defect_hotspots,
     optimize_regression_suite,
     predict_test_failures,
 )
 from app.ai.prioritizer import compute_prioritized_tests
+from app.ai.requirement_clarity import analyze_requirement_clarity
 from app.ai.test_generator import generate_test_cases_from_requirement
+from pydantic import BaseModel, Field
 from app.core.database import get_db
 from app.core.security import get_current_user, require_permission
 from app.models.analytics import AIAnalysisResult, CoverageReport
@@ -366,3 +369,30 @@ def list_ai_history(
         }
         for r in rows
     ]
+
+
+class ClarityAnalyzePayload(BaseModel):
+    requirement_text: str = Field(min_length=5)
+
+
+@router.post("/analyze-clarity")
+def analyze_clarity(
+    payload: ClarityAnalyzePayload,
+    current_user: User = Depends(get_current_user),
+):
+    return analyze_requirement_clarity(payload.requirement_text)
+
+
+@router.get("/duplicates/{project_id}")
+def scan_duplicates(
+    project_id: int,
+    threshold: float = Query(default=0.72, ge=0.3, le=0.99),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    cases = db.query(TestCase).filter(TestCase.project_id == project_id).all()
+    payload = [
+        {"id": c.id, "code": c.code, "title": c.title, "description": c.description, "expected_result": c.expected_result}
+        for c in cases
+    ]
+    return {"project_id": project_id, **scan_project_duplicates(payload, threshold=threshold)}
