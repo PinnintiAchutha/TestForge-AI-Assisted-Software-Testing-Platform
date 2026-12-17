@@ -19,7 +19,7 @@ from app.schemas.project import (
     ProjectOut,
     ProjectUpdate,
 )
-from app.services import project_service
+from app.services import project_service, traceability_service
 
 router = APIRouter(prefix="/projects", tags=["Projects"])
 
@@ -148,3 +148,13 @@ def get_testing_history(
         .limit(50)
         .all()
     )
+
+
+@router.get("/{project_id}/traceability")
+def get_project_traceability(
+    project_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    project_service.get_project_or_404(db, project_id)
+    return traceability_service.compute_traceability_matrix(db, project_id)
