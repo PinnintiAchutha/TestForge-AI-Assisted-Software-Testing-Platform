@@ -3,7 +3,7 @@
 from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -19,7 +19,7 @@ from app.schemas.platform import (
     TestScriptOut,
     TestScriptUpdate,
 )
-from app.services import execution_engine
+from app.services import execution_engine, junit_export_service
 
 router = APIRouter(prefix="/execution", tags=["Automated Testing Engine"])
 
@@ -168,6 +168,23 @@ def get_run(
     if not run:
         raise HTTPException(status_code=404, detail="Test run not found")
     return run
+
+
+@router.get("/runs/{run_id}/junit")
+def export_run_junit(
+    run_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    run = db.query(TestRun).filter(TestRun.id == run_id).first()
+    if not run:
+        raise HTTPException(status_code=404, detail="Test run not found")
+    xml_body = junit_export_service.export_run_to_junit_xml(run)
+    return Response(
+        content=xml_body,
+        media_type="application/xml",
+        headers={"Content-Disposition": f"attachment; filename=test_run_{run_id}_junit.xml"},
+    )
 
 
 @router.get("/scheduled-jobs", response_model=List[ScheduledJobOut])
