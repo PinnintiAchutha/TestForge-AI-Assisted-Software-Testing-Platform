@@ -10,6 +10,7 @@ from app.api.v1.router import api_router
 from app.core import database
 from app.core.config import get_settings
 from app.core.rate_limit import RateLimitMiddleware
+from app.core.security_headers import RequestCorrelationMiddleware, SecurityHeadersMiddleware
 from app.services.auth_service import ensure_roles_and_permissions
 
 settings = get_settings()
@@ -53,6 +54,8 @@ app.add_middleware(
     max_requests=settings.RATE_LIMIT_REQUESTS,
     window_seconds=settings.RATE_LIMIT_WINDOW_SECONDS,
 )
+app.add_middleware(SecurityHeadersMiddleware)
+app.add_middleware(RequestCorrelationMiddleware)
 
 
 @app.exception_handler(Exception)
