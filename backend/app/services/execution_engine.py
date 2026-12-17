@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import BASE_DIR, get_settings
 from app.core.database import SessionLocal
+from app.core.pii_masking import redact_sensitive_text
 from app.models.execution import ScheduledJob, TestResult, TestRun, TestScript
 from app.models.project import Project
 from app.models.system import BackgroundTask
@@ -439,7 +440,7 @@ def execute_test_run_sync(
         run.failed_tests = failed
         run.skipped_tests = skipped
         run.duration_seconds = round(time.perf_counter() - start_ts, 3)
-        run.execution_log = "\n".join(logs)
+        run.execution_log = redact_sensitive_text("\n".join(logs))
         run.status = "completed" if failed == 0 else "failed"
         run.completed_at = datetime.now(timezone.utc)
 
