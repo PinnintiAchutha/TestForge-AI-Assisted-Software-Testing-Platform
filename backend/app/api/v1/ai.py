@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.ai.bug_analyzer import analyze_project_failures
+from app.ai.bug_clustering_service import group_similar_bugs
 from app.ai.duplicate_scanner import scan_project_duplicates
 from app.ai.failure_predictor import (
     analyze_defect_hotspots,
@@ -396,3 +397,19 @@ def scan_duplicates(
         for c in cases
     ]
     return {"project_id": project_id, **scan_project_duplicates(payload, threshold=threshold)}
+
+
+@router.get("/bug-clusters/{project_id}")
+def get_bug_clusters(
+    project_id: int,
+    threshold: float = Query(default=0.45, ge=0.2, le=0.95),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    bugs = db.query(BugReport).filter(BugReport.project_id == project_id).all()
+    payload = [
+        {"id": b.id, "bug_key": b.bug_key, "title": b.title, "description": b.description, "severity": b.severity}
+        for b in bugs
+    ]
+    clusters = group_similar_bugs(payload, threshold=threshold)
+    return {"project_id": project_id, "cluster_count": len(clusters), "clusters": clusters}
