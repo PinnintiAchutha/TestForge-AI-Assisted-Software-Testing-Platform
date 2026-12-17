@@ -3,7 +3,7 @@
 from pathlib import Path
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
@@ -19,7 +19,7 @@ from app.schemas.platform import (
     BugOut,
     BugUpdate,
 )
-from app.services import bug_service
+from app.services import bug_export_service, bug_service
 
 router = APIRouter(prefix="/bugs", tags=["Bug Tracking"])
 
@@ -87,6 +87,27 @@ def list_bugs(
         q = q.filter((BugReport.title.ilike(like)) | (BugReport.bug_key.ilike(like)))
     bugs = q.order_by(BugReport.created_at.desc()).all()
     return [_serialize_bug(b) for b in bugs]
+
+
+@router.get("/export/{project_id}")
+def export_bugs(
+    project_id: int,
+    format: str = Query(default="csv", pattern="^(csv|json)$"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    bugs = db.query(BugReport).filter(BugReport.project_id == project_id).order_by(BugReport.created_at.desc()).all()
+    if format == "json":
+        return Response(
+            content=bug_export_service.export_bugs_json(bugs),
+            media_type="application/json",
+            headers={"Content-Disposition": f"attachment; filename=project_{project_id}_bugs.json"},
+        )
+    return Response(
+        content=bug_export_service.export_bugs_csv(bugs),
+        media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename=project_{project_id}_bugs.csv"},
+    )
 
 
 @router.post("", response_model=BugOut, status_code=201)
